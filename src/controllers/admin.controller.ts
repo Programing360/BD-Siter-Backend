@@ -703,7 +703,7 @@ export const createAdminTask = async (
 
     const task = await AdminTask.create({
       title,
-      description,
+      description: description || "Administrative assignment",
       assignedTo,
       assignedBy: req.user.id,
       priority,
@@ -869,10 +869,22 @@ export const createApiKey = async (
 
     const {
       name,
+      partnerName,
+      applicationName,
+      wing,
+      wingName,
       permissions = ["members:read", "wings:read", "events:read"],
     } = req.body;
 
-    if (!name || typeof name !== "string") {
+    const resolvedName =
+      (typeof name === "string" && name.trim()) ||
+      (typeof partnerName === "string" && partnerName.trim()) ||
+      (typeof applicationName === "string" && applicationName.trim()) ||
+      (typeof wingName === "string" && wingName.trim()) ||
+      (typeof wing === "string" && wing.trim()) ||
+      "";
+
+    if (!resolvedName) {
       res
         .status(400)
         .json({
@@ -888,7 +900,7 @@ export const createApiKey = async (
     const keyHash = crypto.createHash("sha256").update(rawSecret).digest("hex");
 
     const apiKey = await ApiKey.create({
-      name,
+      name: resolvedName,
       keyHash,
       prefix,
       permissions,
@@ -900,7 +912,7 @@ export const createApiKey = async (
       action: "CREATE_API_KEY",
       targetModel: "ApiKey",
       targetId: apiKey._id as any,
-      details: { name, prefix },
+      details: { name: resolvedName, prefix },
       ipAddress: req.ip,
     });
 
@@ -910,12 +922,17 @@ export const createApiKey = async (
         "API Key created successfully. Copy and store this secret securely; it will not be displayed again.",
       data: {
         id: apiKey._id,
+        _id: apiKey._id,
         name: apiKey.name,
+        wingName: apiKey.name,
         prefix: apiKey.prefix,
-        apiKey: rawSecret, // Only returned once at creation!
+        keyPrefix: apiKey.prefix,
+        apiKey: rawSecret, // Returned once at creation
+        rawKey: rawSecret, // Fallback alias
         permissions: apiKey.permissions,
         createdAt: apiKey.createdAt,
       },
+      rawKey: rawSecret,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: (error as Error).message });
@@ -936,6 +953,34 @@ export const getApiKeys = async (
       success: true,
       count: keys.length,
       data: keys,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: (error as Error).message });
+  }
+};
+
+export const getAdminUsers = async (
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> => {
+  try {
+    const roleQuery = req.query.role as string;
+    const filter: Record<string, any> = {};
+
+    if (roleQuery) {
+      filter.role = roleQuery;
+    } else {
+      filter.role = { $in: ["Admin", "SuperAdmin"] };
+    }
+
+    const users = await User.find(filter)
+      .select("fullName email role profilePicture status")
+      .sort({ fullName: 1 });
+
+    res.status(200).json({
+      success: true,
+      count: users.length,
+      data: users,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: (error as Error).message });

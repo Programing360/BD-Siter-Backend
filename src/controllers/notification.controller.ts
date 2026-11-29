@@ -207,8 +207,8 @@ export const getAdminNotificationHistory = async (
 
     const [notifications, total, totalUnread] = await Promise.all([
       Notification.find(filter)
-        .populate("recipientId", "name email role")
-        .populate("senderId", "name email role")
+        .populate("recipientId", "fullName name email role")
+        .populate("senderId", "fullName name email role")
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -255,6 +255,223 @@ export const deleteNotificationByAdmin = async (
     res.status(200).json({
       success: true,
       message: "Notification removed by admin successfully.",
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: (error as Error).message });
+  }
+};
+
+// 8. Broadcast or Dispatch Notification (Admin)
+export const broadcastNotification = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: "Authentication required." });
+      return;
+    }
+
+    const {
+      title,
+      message,
+      type = "System",
+      recipientId,
+      link,
+      isBroadcast = false,
+      sendEmailNotification = false,
+    } = req.body;
+
+    if (!title || !message) {
+      res.status(400).json({ success: false, message: "Title and message are required." });
+      return;
+    }
+
+    const senderId = req.user.id;
+    let dispatchedCount = 0;
+
+    if (isBroadcast || !recipientId || recipientId === "all") {
+      const users = await (await import("../models/User.model")).User.find({
+        status: { $in: ["Active", "Pending"] },
+      }).select("_id email fullName");
+
+      if (users.length > 0) {
+        const docs = users.map((u) => ({
+          recipientId: u._id,
+          senderId,
+          type,
+          title,
+          message,
+          link,
+          isRead: false,
+        }));
+        await Notification.insertMany(docs);
+        dispatchedCount = users.length;
+      }
+    } else {
+      await Notification.create({
+        recipientId,
+        senderId,
+        type,
+        title,
+        message,
+        link,
+        isRead: false,
+      });
+      dispatchedCount = 1;
+    }
+
+    res.status(201).json({
+      success: true,
+      message: `Notification dispatched successfully to ${dispatchedCount} recipient(s).`,
+      count: dispatchedCount,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: (error as Error).message });
+  }
+};
+
+// 9. Get & Update Notification Trigger Settings (Admin)
+export const getNotificationTriggers = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const { CmsBlock } = await import("../models/CmsBlock.model");
+    let block = await CmsBlock.findOne({ sectionKey: "notification_triggers" });
+
+    const defaultTriggers = [
+      {
+        id: "trig-1",
+        name: "Account Verification Approved",
+        type: "Profile",
+        description: "Fires automatically when admin verifies member NID / Passport document.",
+        channels: ["In-App", "Email"],
+        active: true,
+      },
+      {
+        id: "trig-2",
+        name: "New Order Confirmed",
+        type: "Order",
+        description: "Fires when buyer completes ZiniPay or COD checkout on sister storefront.",
+        channels: ["In-App", "Email"],
+        active: true,
+      },
+      {
+        id: "trig-3",
+        name: "Event Pass Confirmation",
+        type: "System",
+        description: "Sends digital pass code & unlocked Zoom link upon event registration.",
+        channels: ["In-App", "Email"],
+        active: true,
+      },
+      {
+        id: "trig-4",
+        name: "Community Forum Reply",
+        type: "Forum",
+        description: "Notifies sister when someone participates in her discussion thread.",
+        channels: ["In-App"],
+        active: true,
+      },
+    ];
+
+    if (!block) {
+      block = await CmsBlock.create({
+        sectionKey: "notification_triggers",
+        blockType: "settings",
+        title: "Notification Triggers Settings",
+        content: JSON.stringify(defaultTriggers),
+        metadata: { triggers: defaultTriggers },
+        order: 1,
+        isPublished: true,
+      });
+    }
+
+    const triggers = block.metadata?.triggers || JSON.parse(block.content || "[]");
+
+    res.status(200).json({
+      success: true,
+      data: triggers,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: (error as Error).message });
+  }
+};
+
+export const updateNotificationTrigger = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const { id, active } = req.body;
+    if (!id || typeof active !== "boolean") {
+      res.status(400).json({ success: false, message: "Trigger ID and active boolean state required." });
+      return;
+    }
+
+    const { CmsBlock } = await import("../models/CmsBlock.model");
+    let block = await CmsBlock.findOne({ sectionKey: "notification_triggers" });
+
+    const defaultTriggers = [
+      {
+        id: "trig-1",
+        name: "Account Verification Approved",
+        type: "Profile",
+        description: "Fires automatically when admin verifies member NID / Passport document.",
+        channels: ["In-App", "Email"],
+        active: true,
+      },
+      {
+        id: "trig-2",
+        name: "New Order Confirmed",
+        type: "Order",
+        description: "Fires when buyer completes ZiniPay or COD checkout on sister storefront.",
+        channels: ["In-App", "Email"],
+        active: true,
+      },
+      {
+        id: "trig-3",
+        name: "Event Pass Confirmation",
+        type: "System",
+        description: "Sends digital pass code & unlocked Zoom link upon event registration.",
+        channels: ["In-App", "Email"],
+        active: true,
+      },
+      {
+        id: "trig-4",
+        name: "Community Forum Reply",
+        type: "Forum",
+        description: "Notifies sister when someone participates in her discussion thread.",
+        channels: ["In-App"],
+        active: true,
+      },
+    ];
+
+    let currentTriggers = block?.metadata?.triggers || defaultTriggers;
+    currentTriggers = currentTriggers.map((t: any) =>
+      t.id === id ? { ...t, active } : t
+    );
+
+    if (block) {
+      block.metadata = { triggers: currentTriggers };
+      block.content = JSON.stringify(currentTriggers);
+      await block.save();
+    } else {
+      block = await CmsBlock.create({
+        sectionKey: "notification_triggers",
+        blockType: "settings",
+        title: "Notification Triggers Settings",
+        content: JSON.stringify(currentTriggers),
+        metadata: { triggers: currentTriggers },
+        order: 1,
+        isPublished: true,
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Trigger state updated successfully.",
+      data: currentTriggers,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: (error as Error).message });

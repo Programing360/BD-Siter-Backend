@@ -19,6 +19,8 @@ export interface IBrand {
     rating: number;
   }[];
   websiteLinks: string[]; // Commission for BDSisters.org if clicked
+  clicks?: number; // Total brand card/website clicks
+  websiteClicks?: number; // Alias for clicks
   isPublished: boolean; // Needs subscription fee to publish
 }
 
@@ -68,6 +70,8 @@ const BrandSchema = new Schema<IBrand>(
       },
     ],
     websiteLinks: [{ type: String }],
+    clicks: { type: Number, default: 0 },
+    websiteClicks: { type: Number, default: 0 },
     isPublished: { type: Boolean, default: false }, // Requires subscription fee before publishing
   },
   { timestamps: true }

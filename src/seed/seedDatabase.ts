@@ -277,7 +277,44 @@ export async function seedIfEmpty(): Promise<void> {
       showInNav: true,
       isPublished: true,
       metaDescription: "Explore profiles of verified sisters and collaborate across industries.",
-      blocks: [],
+      blocks: [
+        {
+          blockId: "profiles-hero",
+          title: "Sister Profiles: Connect & Collaborate",
+          subtitle: "Muhsina Unified Database • Vetted Member Profiles",
+          content: "Explore verified profiles of Muslim sisters across education, arts, modest commerce, and mentorship. Protected with granular field-level privacy controls and strict female-only verification.",
+          order: 1,
+          isVisible: true,
+          hoverTooltip: "Directory of approved Muslim sisters with verified identities and field-level privacy protection.",
+        },
+        {
+          blockId: "field-level-privacy",
+          title: "Field-Level Privacy",
+          subtitle: "Granular Privacy Controls",
+          content: "Phone numbers and WhatsApp channels remain masked until sister approval.",
+          order: 2,
+          isVisible: true,
+          hoverTooltip: "Direct contact information is masked by default and only disclosed with explicit consent.",
+        },
+        {
+          blockId: "admin-nid-access",
+          title: "Admin-Only NID Access",
+          subtitle: "Female Admin Verification",
+          content: "Identity documents are strictly accessible by female administrative stewards.",
+          order: 3,
+          isVisible: true,
+          hoverTooltip: "Identity verification is conducted exclusively by designated female administrators.",
+        },
+        {
+          blockId: "personal-vs-business",
+          title: "Personal vs Business",
+          subtitle: "Dual Profile Architecture",
+          content: "Free Personal Profiles for community members & Paid verified brand portfolios.",
+          order: 4,
+          isVisible: true,
+          hoverTooltip: "Community members enjoy free profiles; business owners can showcase verified brands.",
+        },
+      ],
     },
     {
       slug: "events",
@@ -333,6 +370,10 @@ export async function seedIfEmpty(): Promise<void> {
         lastEditedBy: admin?._id,
       });
       console.log(`Seeded CmsPage: /${page.slug} (${page.title})`);
+    } else if (page.blocks && page.blocks.length > 0 && (!existing.blocks || existing.blocks.length === 0)) {
+      existing.blocks = page.blocks as any;
+      await existing.save();
+      console.log(`Updated CmsPage blocks: /${page.slug} (${page.blocks.length} blocks)`);
     }
   }
 

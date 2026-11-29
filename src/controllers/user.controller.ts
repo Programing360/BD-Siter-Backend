@@ -1,5 +1,6 @@
 import { Response } from 'express';
 import { User, IUser } from '../models/User.model';
+import { Business } from '../models/Business.model';
 import { AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { directoryQuerySchema } from '../validations/user.validation';
 
@@ -126,7 +127,31 @@ export const getUsersDirectory = async (
       .skip(skip)
       .limit(limit);
 
-    const sanitizedData = users.map((u) => sanitizeUserProfile(u, req.user));
+    // Look up any active business brands owned by these members
+    const userIds = users.map((u) => u._id);
+    const businesses = await Business.find({ userId: { $in: userIds } });
+    const businessMap = new Map();
+    businesses.forEach((b) => {
+      businessMap.set(b.userId.toString(), b);
+    });
+
+    const sanitizedData = users.map((u) => {
+      const sanitized = sanitizeUserProfile(u, req.user);
+      const b = businessMap.get(u._id.toString());
+      if (b && b.brands && b.brands.length > 0) {
+        sanitized.brands = b.brands
+          .filter((brand: any) => brand.isPublished !== false)
+          .map((brand: any) => ({
+            id: brand._id,
+            brandName: brand.brandName,
+            roleInBusiness: brand.roleInBusiness,
+            customRoleTitle: brand.customRoleTitle,
+            businessSummary: brand.businessSummary,
+            servicesOrProducts: brand.servicesOrProducts,
+          }));
+      }
+      return sanitized;
+    });
 
     res.status(200).json({
       success: true,
@@ -166,22 +191,36 @@ export const getUserProfileById = async (
     }
 
     // If owner, fetch private frameworks as well
+    let targetUser = user;
     if (isOwner) {
       const ownerUser = await User.findById(id).select(
         '+chart8020Data +islamicDevWheelData'
       );
       if (ownerUser) {
-        res.status(200).json({
-          success: true,
-          data: sanitizeUserProfile(ownerUser, req.user),
-        });
-        return;
+        targetUser = ownerUser;
       }
+    }
+
+    const business = await Business.findOne({ userId: user._id });
+    const sanitized = sanitizeUserProfile(targetUser, req.user);
+    if (business && business.brands && business.brands.length > 0) {
+      sanitized.brands = business.brands
+        .filter((brand: any) => brand.isPublished !== false)
+        .map((brand: any) => ({
+          id: brand._id,
+          brandName: brand.brandName,
+          roleInBusiness: brand.roleInBusiness,
+          customRoleTitle: brand.customRoleTitle,
+          businessSummary: brand.businessSummary,
+          servicesOrProducts: brand.servicesOrProducts,
+          websiteLinks: brand.websiteLinks,
+          portfolioOrGallery: brand.portfolioOrGallery,
+        }));
     }
 
     res.status(200).json({
       success: true,
-      data: sanitizeUserProfile(user, req.user),
+      data: sanitized,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: (error as Error).message });

@@ -109,11 +109,14 @@ export const getPublicBusinesses = async (
           const clicksForBrand = (biz.websiteLinkClicks || [])
             .filter((c: any) => c.brandId?.toString() === brandIdStr)
             .reduce((sum: number, c: any) => sum + (c.clickCount || 0), 0);
+          const totalClicks = b.clicks ?? b.websiteClicks ?? clicksForBrand ?? 0;
 
           return {
             ...b,
             websiteUrl: b.websiteLinks?.[0] || b.websiteUrl || "",
-            affiliateClicks: b.affiliateClicks ?? clicksForBrand,
+            clicks: totalClicks,
+            websiteClicks: totalClicks,
+            affiliateClicks: totalClicks,
           };
         });
       }
@@ -224,9 +227,28 @@ export const getMyBusiness = async (
       return;
     }
 
+    const bizObj: any = business.toObject();
+    if (Array.isArray(bizObj.brands)) {
+      bizObj.brands = bizObj.brands.map((b: any) => {
+        const brandIdStr = (b._id as any)?.toString();
+        const clicksForBrand = (business.websiteLinkClicks || [])
+          .filter((c: any) => c.brandId?.toString() === brandIdStr)
+          .reduce((sum: number, c: any) => sum + (c.clickCount || 0), 0);
+        const totalClicks = b.clicks ?? b.websiteClicks ?? clicksForBrand ?? 0;
+
+        return {
+          ...b,
+          websiteUrl: b.websiteLinks?.[0] || b.websiteUrl || "",
+          clicks: totalClicks,
+          websiteClicks: totalClicks,
+          affiliateClicks: totalClicks,
+        };
+      });
+    }
+
     res.status(200).json({
       success: true,
-      data: business,
+      data: bizObj,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: (error as Error).message });
@@ -358,7 +380,12 @@ export const updateBrand = async (
     if (data.businessSummary !== undefined) brand.businessSummary = data.businessSummary;
     if (data.servicesOrProducts !== undefined) brand.servicesOrProducts = data.servicesOrProducts;
     if (data.portfolioOrGallery !== undefined) brand.portfolioOrGallery = data.portfolioOrGallery;
-    if (data.websiteLinks !== undefined) brand.websiteLinks = data.websiteLinks;
+    if (data.websiteLinks !== undefined) {
+      brand.websiteLinks = data.websiteLinks;
+    } else if (data.websiteUrl !== undefined) {
+      const url = data.websiteUrl.trim();
+      brand.websiteLinks = url ? [url] : [];
+    }
 
     await business.save();
 
@@ -487,6 +514,10 @@ export const trackWebsiteLinkClick = async (
       clickRecord = business.websiteLinkClicks[business.websiteLinkClicks.length - 1];
     }
 
+    // Atomically increment clicks and websiteClicks on the brand itself
+    brand.clicks = (brand.clicks || 0) + 1;
+    brand.websiteClicks = (brand.websiteClicks || 0) + 1;
+
     await business.save();
 
     res.status(200).json({
@@ -495,8 +526,13 @@ export const trackWebsiteLinkClick = async (
       data: {
         brandId,
         url: targetUrl,
-        clickCount: clickRecord.clickCount,
+        clickCount: brand.clicks || clickRecord.clickCount,
+        clicks: brand.clicks,
+        websiteClicks: brand.websiteClicks,
       },
+      clickCount: brand.clicks,
+      clicks: brand.clicks,
+      websiteClicks: brand.websiteClicks,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: (error as Error).message });

@@ -7,6 +7,9 @@ import {
   deleteNotification,
   getAdminNotificationHistory,
   deleteNotificationByAdmin,
+  broadcastNotification,
+  getNotificationTriggers,
+  updateNotificationTrigger,
 } from "../controllers/notification.controller";
 import { verifyToken, authorizeRoles } from "../middlewares/auth.middleware";
 
@@ -17,6 +20,11 @@ router.use(verifyToken);
 
 // Admin-specific routes
 router.get("/admin/history", authorizeRoles("Admin", "SuperAdmin"), getAdminNotificationHistory);
+router.get("/admin/all", authorizeRoles("Admin", "SuperAdmin"), getAdminNotificationHistory);
+router.get("/admin/triggers", authorizeRoles("Admin", "SuperAdmin"), getNotificationTriggers);
+router.patch("/admin/triggers", authorizeRoles("Admin", "SuperAdmin"), updateNotificationTrigger);
+router.post("/admin/broadcast", authorizeRoles("Admin", "SuperAdmin"), broadcastNotification);
+router.post("/broadcast", authorizeRoles("Admin", "SuperAdmin"), broadcastNotification);
 router.delete("/admin/:id", authorizeRoles("Admin", "SuperAdmin"), deleteNotificationByAdmin);
 
 // User notification routes

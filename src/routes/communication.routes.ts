@@ -3,6 +3,7 @@ import {
   submitContactForm,
   getContactMessages,
   updateContactMessageStatus,
+  deleteContactMessage,
   subscribeNewsletter,
   unsubscribeNewsletter,
   getNewsletterSubscribers,
@@ -29,6 +30,12 @@ router.patch(
   verifyToken,
   authorizeRoles("Admin", "SuperAdmin"),
   updateContactMessageStatus
+);
+router.delete(
+  "/admin/contact-messages/:id",
+  verifyToken,
+  authorizeRoles("Admin", "SuperAdmin"),
+  deleteContactMessage
 );
 router.get(
   "/admin/newsletter/subscribers",

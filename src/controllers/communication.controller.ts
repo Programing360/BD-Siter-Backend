@@ -159,6 +159,41 @@ export const updateContactMessageStatus = async (
   }
 };
 
+// 3.1 Delete Contact Message (Admin)
+export const deleteContactMessage = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const id = getParam(req.params.id);
+    const message = await ContactForm.findByIdAndDelete(id);
+
+    if (!message) {
+      res.status(404).json({ success: false, message: "Contact message not found." });
+      return;
+    }
+
+    if (req.user) {
+      await logAdminAction({
+        adminId: req.user.id,
+        action: "DELETE_CONTACT_MESSAGE",
+        targetModel: "ContactForm",
+        targetId: id,
+        details: { senderEmail: message.email, subject: message.subject },
+        ipAddress: req.ip,
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Contact message deleted successfully.",
+      data: message,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: (error as Error).message });
+  }
+};
+
 // ─── Newsletter ──────────────────────────────────────────────────────────────
 
 // 4. Subscribe to Newsletter (Public)

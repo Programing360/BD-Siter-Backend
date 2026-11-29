@@ -64,11 +64,36 @@ const formatPostForViewer = (postDoc: IPost | any, viewer?: { id: string; role: 
   }
 
   // Full view for authenticated members (Member, PaidMember, Admin, SuperAdmin)
+  const formattedComments = Array.isArray(post.comments)
+    ? post.comments.map((c: any) => {
+        const commenterObj =
+          c.commenterId && typeof c.commenterId === "object" ? c.commenterId : null;
+        const authorName =
+          commenterObj?.fullName ||
+          c.authorName ||
+          (c.isAnonymous ? "Anonymous Sister" : "Sister Member");
+        const commentText = c.comment || c.content || c.body || c.text || "";
+        return {
+          _id: c._id,
+          comment: commentText,
+          content: commentText,
+          body: commentText,
+          text: commentText,
+          commenterId: c.commenterId,
+          authorId: commenterObj || c.authorId || { fullName: authorName },
+          author: commenterObj || c.author || { name: authorName, fullName: authorName },
+          authorName,
+          createdAt: c.createdAt || new Date(),
+        };
+      })
+    : [];
+
   return {
     ...post,
     title,
     category: post.wingName || "General",
     isTeaser: false,
+    comments: formattedComments,
     commentCount: postDoc.comments ? postDoc.comments.length : 0,
     likesCount: postDoc.likes ? postDoc.likes.length : 0,
     views,

@@ -17,6 +17,7 @@ import {
   createApiKey,
   getApiKeys,
   revokeApiKey,
+  getAdminUsers,
 } from "../controllers/admin.controller";
 import { verifyToken, authorizeRoles } from "../middlewares/auth.middleware";
 import { createMasterLookup, deleteMasterLookup } from "../controllers/cms.controller";
@@ -32,6 +33,7 @@ router.get("/audit-logs", getAuditLogs);
 router.get("/payments", getAdminPayments);
 
 // ─── User Management ──────────────────────────────────────
+router.get("/users", getAdminUsers);
 router.get("/users/pending", getPendingUsers);
 router.get("/users/:userId", getUserByIdForAdmin);
 router.patch("/users/:userId/status", updateUserStatus);

@@ -97,6 +97,9 @@ export const createBusinessProfileSchema = z.object({
   brands: z.array(brandSchema).min(1, "At least one brand must be added"),
 });
 
-export const clickWebsiteLinkSchema = z.object({
-  url: z.string().url("A valid URL is required").optional(),
-});
+export const clickWebsiteLinkSchema = z
+  .object({
+    url: z.string().optional().or(z.literal("")),
+    timestamp: z.any().optional(),
+  })
+  .passthrough();
